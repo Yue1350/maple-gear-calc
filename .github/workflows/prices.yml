@@ -1,0 +1,32 @@
+name: Daily equipment prices
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['refresh.py', '.github/workflows/prices.yml']
+permissions:
+  contents: write
+concurrency:
+  group: prices
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the main-world daily summary and verify amounts
+        run: python3 refresh.py
+      - name: Publish only changed prices
+        run: |
+          if git diff --quiet -- prices.json; then
+            echo "Already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- prices.json
+          git commit -m "Refresh main-world daily equipment prices"
+          git push origin HEAD:main
